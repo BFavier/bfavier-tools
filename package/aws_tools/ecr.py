@@ -1,6 +1,5 @@
 import base64
 from datetime import datetime, UTC, timedelta
-from typing import timedelta
 from dataclasses import dataclass
 from aiobotocore.session import get_session, AioBaseClient
 
@@ -26,6 +25,7 @@ class ElasticContainerRegistry:
 
         def _get_username_and_password(self) -> tuple[str, str]:
             username, password = base64.b64decode(self.token).decode().split(":", 1)
+            return username, password
 
         @property
         def username(self) -> str:
@@ -94,7 +94,7 @@ class ElasticContainerRegistry:
         return ElasticContainerRegistry.AuthorizationToken(
             token=auth["authorizationToken"],
             endpoint=auth["proxyEndpoint"],
-            expires_at=datetime.fromisoformat(auth["expiresAt"])
+            expires_at=auth["expiresAt"]
         )
 
     async def get_authorization_token_cached_async(self) -> tuple[ElasticContainerRegistry.AuthorizationToken, bool]:
