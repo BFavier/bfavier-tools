@@ -24,7 +24,7 @@ Parameters:
   HealthCheckPath:
     Type: String
     Description: The route on which GET requests are sent to check the health of the service
-    Default: '/'
+    Default: '/health'
 
 Resources:
   TargetGroup:
