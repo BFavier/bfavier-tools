@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Runs a service on a docker image by spinning a single ec2 instance.
+Description: Runs a Podman service on an Ubuntu EC2 instance.
 
 Parameters:
   DockerImage:
@@ -7,34 +7,47 @@ Parameters:
     Description: The URI of the image to use (from AWS ECR or a public repository).
   VpcId:
     Type: String
-    Description: The VPC ID to create the instance in
+    Description: The VPC ID to create the instance in.
+
   SubnetId:
     Type: String
-    Description: The ID of the VPC subnet to create the instance in
+    Description: The ID of the VPC subnet to create the instance in.
 
   InstanceType:
     Type: String
-    Description: EC2 instance Type
+    Description: EC2 instance type.
     Default: t3.micro
   DiskSpaceGib:
     Type: Number
-    Description: Disk space in gB
-    Default: '20'
+    Description: Disk space in GB.
+    Default: 20
+
   EnvironmentVariables:
     Type: String
     Default: ''
-    Description: 'The environment variables to pass to the docker image. Example: !Sub "-e AWS_DEFAULT_REGION=${AWS::Region} -e AWS_STACK_NAME=${AWS::StackName}"'
+    Description: >
+      Environment variables to pass to the container.
+      Example: -e AWS_DEFAULT_REGION=${AWS::Region}
+
   RolePolicyArns:
     Type: String
-    Description: Comma-separated list of managed policy ARNs to attach to the EC2 role. Or an empty string for default rights.
+    Description: >
+      Comma-separated list of managed policy ARNs to attach
+      to the EC2 role. Empty string for default rights.
     Default: ''
   SSHKeyName:
     Type: String
-    Description: The name of an existing EC2 KeyPair to enable SSH access to the instances (optional). Leave empty to not use a key pair (ssh port will be closed).
+    Description: >
+      Existing EC2 KeyPair name (optional).
+      Leave empty to disable SSH access.
     Default: ''
   LogGroupName:
     Type: String
-    Default: "/ec2/service"
+    Default: /ec2/service
+  LatestUbuntuAmi:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Description: Latest Ubuntu 26.04 LTS AMI.
+    Default: /aws/service/canonical/ubuntu/server/resolute/stable/current/amd64/hvm/ebs-gp3/ami-id
 
 Conditions:
   HasSSHKeyName: !Not [!Equals ['', !Ref SSHKeyName]]
@@ -75,18 +88,20 @@ Resources:
     Properties:
       ManagedPolicyName: !Sub ${AWS::StackName}-DefaultPolicy
       PolicyDocument:
-        Version: "2012-10-17"
+        Version: '2012-10-17'
         Statement:
           - Effect: Allow
             Action:
               - logs:CreateLogGroup
               - logs:CreateLogStream
               - logs:PutLogEvents
+              - logs:DescribeLogStreams
               - ecr:GetAuthorizationToken
               - ecr:BatchCheckLayerAvailability
               - ecr:GetDownloadUrlForLayer
               - ecr:BatchGetImage
-            Resource: "*"
+            Resource: '*'
+
   EC2InstanceRole:
     Type: AWS::IAM::Role
     Properties:
@@ -118,9 +133,9 @@ Resources:
     DependsOn: EC2LogGroup
     Properties:
       InstanceType: !Ref InstanceType
-      ImageId: !Sub '{{resolve:ssm:/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64}}'
+      ImageId: !Ref LatestUbuntuAmi
       BlockDeviceMappings:
-        - DeviceName: /dev/xvda
+        - DeviceName: /dev/sda1
           Ebs:
             VolumeSize: !Ref DiskSpaceGib
             VolumeType: gp3
@@ -139,24 +154,138 @@ Resources:
       UserData:
         Fn::Base64: !Sub |
           #!/bin/bash
-          set -x
-          dnf update -y
+          set -euxo pipefail
+
+          export DEBIAN_FRONTEND=noninteractive
+
+          # -----------------------------------------
+          # System update
+          # -----------------------------------------
+
+          apt-get update
+          apt-get upgrade -y
+
+          # -----------------------------------------
+          # Install dependencies
+          # -----------------------------------------
+
+          apt-get install -y \
+            podman \
+            awscli \
+            curl \
+            ca-certificates \
+            logrotate
+
+          # -----------------------------------------
           # Install CloudWatch Agent
-          dnf install -y amazon-cloudwatch-agent
-          # Install and start Docker
-          dnf install -y docker
-          systemctl enable docker
-          systemctl start docker
-          usermod -a -G docker ec2-user
+          # -----------------------------------------
+
+          curl -fsSL \
+            https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb \
+            -o /tmp/amazon-cloudwatch-agent.deb
+
+          dpkg -i /tmp/amazon-cloudwatch-agent.deb
+          rm -f /tmp/amazon-cloudwatch-agent.deb
+
+          # -----------------------------------------
+          # Configure CloudWatch Agent
+          # -----------------------------------------
+
+          mkdir -p /var/log/containers
+
+          cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<'CWCONFIG'
+          {
+            "agent": {
+              "run_as_user": "root"
+            },
+            "logs": {
+              "logs_collected": {
+                "files": {
+                  "collect_list": [
+                    {
+                      "file_path": "/var/log/containers/docker-app.log",
+                      "log_group_name": "${LogGroupName}",
+                      "log_stream_name": "{instance_id}",
+                      "timezone": "UTC"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+          CWCONFIG
+
+          # -----------------------------------------
           # Install and start SSM Agent
-          dnf install -y amazon-ssm-agent
-          systemctl enable amazon-ssm-agent
-          systemctl start amazon-ssm-agent
-          # Pull and run Docker container
-          aws ecr get-login-password --region ${AWS::Region} | docker login --username AWS --password-stdin ${DockerImage}
-          docker pull ${DockerImage}
-          echo ${LogGroupName}
-          docker run -d --network host -e AWS_DEFAULT_REGION=${AWS::Region} ${EnvironmentVariables} --log-driver=awslogs --log-opt awslogs-region=${AWS::Region} --log-opt awslogs-group=${LogGroupName} --log-opt awslogs-stream=docker-logs-$(date +%s) ${DockerImage}
+          # Ubuntu 26.04 AMIs use the Snap package
+          # -----------------------------------------
+
+          if ! snap list amazon-ssm-agent >/dev/null 2>&1; then
+            snap install amazon-ssm-agent --classic
+          fi
+
+          systemctl enable snap.amazon-ssm-agent.amazon-ssm-agent.service
+          systemctl start snap.amazon-ssm-agent.amazon-ssm-agent.service
+
+          # -----------------------------------------
+          # Configure log rotation
+          # -----------------------------------------
+
+          cat > /etc/logrotate.d/podman-app <<'LOGROTATE'
+          /var/log/containers/docker-app.log {
+              daily
+              rotate 7
+              compress
+              missingok
+              notifempty
+              copytruncate
+          }
+          LOGROTATE
+
+          # -----------------------------------------
+          # Configure Podman application service
+          # -----------------------------------------
+
+          cat > /etc/systemd/system/podman-app.service <<'EOF'
+          [Unit]
+          Description=Application Podman Container
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          Type=simple
+
+          ExecStartPre=/bin/bash -c 'REGISTRY="$(echo "${DockerImage}" | cut -d/ -f1)"; aws ecr get-login-password --region ${AWS::Region} | podman login --username AWS --password-stdin "$REGISTRY"'
+          ExecStartPre=/usr/bin/podman pull ${DockerImage}
+
+          ExecStart=/usr/bin/podman run --rm --name docker-app --network host --log-driver=k8s-file --log-opt path=/var/log/containers/docker-app.log -e AWS_DEFAULT_REGION=${AWS::Region} ${EnvironmentVariables} ${DockerImage}
+
+          ExecStop=/usr/bin/podman stop --time 10 docker-app
+
+          Restart=on-failure
+          RestartSec=15
+
+          [Install]
+          WantedBy=multi-user.target
+          EOF
+
+          # -----------------------------------------
+          # Start CloudWatch Agent
+          # -----------------------------------------
+
+          /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl \
+            -a fetch-config \
+            -m ec2 \
+            -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json \
+            -s
+
+          # -----------------------------------------
+          # Start application
+          # -----------------------------------------
+
+          systemctl daemon-reload
+          systemctl enable podman-app.service
+          systemctl start podman-app.service
       Tags:
         - Key: Name
           Value: !Sub ${AWS::StackName}-Instance
