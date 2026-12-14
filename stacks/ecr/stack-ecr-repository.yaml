@@ -3,7 +3,7 @@ Parameters:
     Type: String
     Description: ECR repository name
 
-  TagsMutable:
+  ImageTagMutability:
     Type: String
     Description: Whether the image tags are allowed to be mutable or not
     AllowedValues:
@@ -19,7 +19,7 @@ Parameters:
     Default: false
   AutoDeleteUntagged:
     Type: String
-    Description: Whether to create a lifecycle rule to automaticaly delete
+    Description: Whether to create a lifecycle rule to automaticaly delete after 1 day
     AllowedValues:
       - 'true'
       - 'false'
@@ -34,7 +34,7 @@ Resources:
     Type: AWS::ECR::Repository
     Properties:
       RepositoryName: !Ref RepositoryName
-      ImageTagMutability: !Ref TagsMutable
+      ImageTagMutability: !Ref ImageTagMutability
       ImageScanningConfiguration:
           scanOnPush: true
       LifecyclePolicy: !If
