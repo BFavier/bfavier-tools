@@ -34,7 +34,7 @@ Resources:
     Type: AWS::ECR::Repository
     Properties:
       RepositoryName: !Ref RepositoryName
-      ImageTagMutability: IMMUTABLE
+      ImageTagMutability: !Ref TagsMutable
       ImageScanningConfiguration:
           scanOnPush: true
       LifecyclePolicy: !If
