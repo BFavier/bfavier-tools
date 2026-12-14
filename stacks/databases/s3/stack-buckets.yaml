@@ -119,7 +119,7 @@ Resources:
     Condition: CreateCloudFront
     Properties:
       CachePolicyConfig:
-        Name: CloudFrontCachePolicy
+        Name: !Sub '${AWS::StackName}'
         DefaultTTL: 3600
         MaxTTL: 86400
         MinTTL: 0
