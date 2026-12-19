@@ -438,33 +438,48 @@ Resources:
                   prefix = props["Prefix"]
 
                   request_type = event["RequestType"]
+                  notification_id = (
+                      event.get("PhysicalResourceId")
+                      or context.log_stream_name
+                      or event["RequestId"]
+                  )
 
                   # Load existing notifications
                   notification_conf = s3.get_bucket_notification_configuration(Bucket=bucket)
                   lambda_configs = notification_conf.get("LambdaFunctionConfigurations", [])
-                  # Remove our Lambda configuration
-                  lambda_configs = [cfg for cfg in lambda_configs if cfg.get("Id") != function_arn]
+                  # Remove this resource's configuration and the legacy configuration
+                  # that used the Lambda ARN as its ID.
+                  lambda_configs = [
+                      cfg
+                      for cfg in lambda_configs
+                      if cfg.get("Id") not in (notification_id, function_arn)
+                  ]
 
                   if request_type in ("Create", "Update"):
                       # Add new configuration if not already present
                       new_cfg = {
-                          "Id": function_arn,
+                          "Id": notification_id,
                           "LambdaFunctionArn": function_arn,
                           "Events": ["s3:ObjectCreated:*"],
                           "Filter": {"Key": {"FilterRules": [{"Name": "prefix", "Value": prefix}]}}
                       }
                       lambda_configs.append(new_cfg)
-                      # Update bucket notifications
-                      s3.put_bucket_notification_configuration(
-                          Bucket=bucket,
-                          NotificationConfiguration={"LambdaFunctionConfigurations": lambda_configs}
-                      )
                   elif request_type == "Delete":
-                      s3.put_bucket_notification_configuration(
-                          Bucket=bucket,
-                          NotificationConfiguration={"LambdaFunctionConfigurations": lambda_configs}
-                      )
-                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {})
+                      pass
+
+                  notification_conf.pop("ResponseMetadata", None)
+                  notification_conf["LambdaFunctionConfigurations"] = lambda_configs
+                  s3.put_bucket_notification_configuration(
+                      Bucket=bucket,
+                      NotificationConfiguration=notification_conf
+                  )
+                  cfnresponse.send(
+                      event,
+                      context,
+                      cfnresponse.SUCCESS,
+                      {},
+                      notification_id
+                  )
               except Exception as e:
                   print("Error:", e)
                   cfnresponse.send(event, context, cfnresponse.FAILED, {"Error": str(e)})
@@ -475,7 +490,9 @@ Resources:
       RetentionInDays: 30
   AttachS3Notification:
     Type: Custom::S3Notification
-    DependsOn: S3NotificationLambdaLogGroup
+    DependsOn:
+      - S3NotificationLambdaLogGroup
+      - BucketInvokePermission
     Properties:
       ServiceToken: !GetAtt S3NotificationLambda.Arn
       BucketName: !Ref EmailsBucketName
