@@ -29,12 +29,17 @@ Resources:
           s3 = boto3.client("s3")
 
           def handler(event, context):
+              print("RequestType:", event["RequestType"])
+              print("ResourceProperties:", event["ResourceProperties"])
+              print("OldResourceProperties:", event.get("OldResourceProperties"))
+              print("PhysicalResourceId:", event.get("PhysicalResourceId"))
               try:
                   props = event["ResourceProperties"]
                   bucket = props["BucketName"]
                   prefix = props["Prefix"]
                   rule_id = props["ruleId"]
                   expiration_days = props["ExpirationDays"]
+                  physical_resource_id = event.get("PhysicalResourceId") or rule_id
 
                   # Get existing config if it exists
                   try:
@@ -48,8 +53,15 @@ Resources:
 
                   # If the rule must be preemptively deleted
                   if event["RequestType"] in ("Update", "Delete"):
-                      # Remove rule if it exists
-                      rules = [r for r in rules if r.get("ID") != rule_id]
+                      rules = [
+                          r
+                          for r in rules
+                          if r.get("ID") != rule_id
+                          or (
+                              event["RequestType"] == "Delete"
+                              and r.get("Filter", {}).get("Prefix") != prefix
+                          )
+                      ]
 
                   # Add the rule
                   if (event["RequestType"] != "Delete"):
@@ -73,9 +85,21 @@ Resources:
               except Exception as e:
                   print("Error:", e)
                   print(''.join(traceback.format_exception(None, e, e.__traceback__)))
-                  cfnresponse.send(event, context, cfnresponse.FAILED, {})
+                  cfnresponse.send(
+                      event,
+                      context,
+                      cfnresponse.FAILED,
+                      {},
+                      physicalResourceId=physical_resource_id,
+                  )
                   return
-              cfnresponse.send(event, context, cfnresponse.SUCCESS, {})
+              cfnresponse.send(
+                  event,
+                  context,
+                  cfnresponse.SUCCESS,
+                  {},
+                  physicalResourceId=physical_resource_id,
+              )
       Timeout: 60
   LifecycleRole:
     Type: AWS::IAM::Role

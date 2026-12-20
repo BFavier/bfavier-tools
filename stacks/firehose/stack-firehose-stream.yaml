@@ -2,6 +2,9 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: Firehose to S3 pipeline
 
 Parameters:
+  StreamName:
+    Type: String
+    Description: The name of the firehose stream
   LogsBucketName:
     Type: String
     Description: Name of the existing s3 bucket to log into
@@ -66,7 +69,7 @@ Resources:
     Type: AWS::KinesisFirehose::DeliveryStream
     Properties:
       DeliveryStreamType: DirectPut
-      DeliveryStreamName: !Sub "${AWS::StackName}"
+      DeliveryStreamName: !Ref StreamName
       S3DestinationConfiguration:
         BucketARN: !Sub "arn:aws:s3:::${LogsBucketName}"
         RoleARN: !GetAtt FirehoseRole.Arn
