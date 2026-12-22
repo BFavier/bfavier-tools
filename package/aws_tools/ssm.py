@@ -118,6 +118,27 @@ class SSM:
         parameter = await self.get_parameter_async(f"/aws/service/ami-amazon-linux-latest/al2023-ami{'-minimal' if minimal else ''}-kernel-default-{architecture}")
         return parameter.value
 
+    async def get_latest_ubuntu_AMI_async(
+            self,
+            architecture: CpuArchitecture,
+            release: str="24.04",
+            minimal: bool=True,
+        ) -> str:
+        """
+        Return the latest Ubuntu Server AMI ID for a release and architecture.
+        """
+        if architecture == "x86_64":
+            ubuntu_architecture = "amd64"
+        elif architecture == "arm64":
+            ubuntu_architecture = "arm64"
+        else:
+            raise ValueError(f"Unexpected CPU architecture '{architecture}'")
+        product = "server-minimal" if minimal else "server"
+        parameter = await self.get_parameter_async(
+            f"/aws/service/canonical/ubuntu/{product}/{release}/stable/current/{ubuntu_architecture}/hvm/ebs-gp3/ami-id"
+        )
+        return parameter.value
+
     async def get_latest_NVIDIA_AMI_async(self, architecture: CpuArchitecture) -> str:
         """
         Return the latest NVIDIA-driver AMI
