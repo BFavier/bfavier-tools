@@ -288,16 +288,18 @@ class EC2:
                 "Arn": iam_instance_profile_arn,
             }
         if tags is not None:
-            kwargs["TagSpecifications"] = {
-                "ResourceType": "instance",
-                "Tags": [
-                    {
-                        "Key": k,
-                        "Value": v
-                    }
-                    for k, v in tags.items()
-                ]
-            }
+            kwargs["TagSpecifications"] = [
+                {
+                    "ResourceType": "instance",
+                    "Tags": [
+                        {
+                            "Key": k,
+                            "Value": v
+                        }
+                        for k, v in tags.items()
+                    ]
+                }
+            ]
         response = await self.client.run_instances(
             ImageId=image_id,
             InstanceType=instance_type,
