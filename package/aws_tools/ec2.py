@@ -374,12 +374,13 @@ class EC2:
         page, _ = await self.list_instances_paginated_async(page_start_token=None, max_page_size=None, instance_ids=[instance_id])
         return page[0]
 
-    async def stop_instances_async(self, instance_ids: list[str]):
+    async def stop_instances_async(self, instance_ids: list[str], force: bool=True):
         """
         Initiate the instance shutdown
         """
         await self.client.stop_instances(
-            InstanceIds=instance_ids
+            InstanceIds=instance_ids,
+            Force=force,
         )
 
     async def stop_instance_async(self, instance_id: str):
