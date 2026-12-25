@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Defines a service that runs on an ECS cluster, with a load balancer in front
+Description: Defines an eventbridge rule that will start the given ecs task at the given frequency
 
 Parameters:
   ScheduleExpression:
@@ -7,10 +7,13 @@ Parameters:
     Description: "Schedule at which the task should run. Example: 'cron(0 20 * * ? *)'', 'rate(5 minutes)'. See https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-rule-schedule.html"
   TaskDefinitionArn:
     Type: String
-    Description: Arn of the ecs task definition resources
-  EventbridgeTaskStartRoleArn:
+    Description: Arn of the ecs task definition
+  ExecutionRoleArn:
     Type: String
-    Description: Arn of the role that is authorized to start the specific task definition and pass it the execution and runner roles
+    Description: Arn of te task execution role
+  RunnerRoleArn:
+    Type: String
+    Description: Arn of te task runner role
   ClusterName:
     Type: String
     Description: Name of the cluster to run the task on
@@ -36,6 +39,31 @@ Parameters:
     Description: Whether a public IP should be created
 
 Resources:
+
+  EventbridgeStartTaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: scheduler.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: RunTask
+          PolicyDocument:
+            Statement:
+              - Effect: Allow
+                Action:
+                  - ecs:RunTask
+                Resource: !Ref TaskDefinitionArn
+              - Effect: Allow
+                Action:
+                  - iam:PassRole
+                Resource:
+                  - !GetAtt RunnerRole.Arn
+                  - !GetAtt ExecutionRole.Arn
+
   MonthlyBillingSchedule:
     Type: AWS::Scheduler::Schedule
     Properties:
@@ -45,7 +73,7 @@ Resources:
       ScheduleExpression: !Ref ScheduleExpression
       Target:
         Arn: !Sub arn:aws:ecs:${AWS::Region}:${AWS::AccountId}:cluster/${ClusterName}
-        RoleArn: !Ref EventbridgeTaskStartRoleArn
+        RoleArn: !GetAtt EventbridgeStartTaskRole.Arn
         EcsParameters:
           TaskDefinitionArn: !Ref TaskDefinitionArn
           LaunchType: !Ref ClusterType

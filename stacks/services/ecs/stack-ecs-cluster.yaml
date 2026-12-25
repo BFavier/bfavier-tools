@@ -22,19 +22,23 @@ Parameters:
   InitialInstanceCount:
     Type: Number
     Description: Initial number of instances to boot up at stack deployment
-    Default: '1'
+    Default: 1
   MinInstanceCount:
     Type: Number
     Description: Minimum number of instances that must booted up by the scaling policy
-    Default: '1'
+    Default: 1
   MaxInstanceCount:
     Type: Number
     Description: Maximum number of instances that can be booted up by the scaling policy
-    Default: '3'
+    Default: 3
   InstanceScalingCooldown:
     Type: Number
     Description: Number of seconds between an upward or a downward instances scaling adjustment
-    Default: '300'
+    Default: 300
+  TargetCapacity:
+    Type: Number
+    Description: Target fraction of compute of the cluster that should be in use (for autoscaling)
+    Default: 80
   SSHKeyName:
     Type: String
     Description: The name of an existing EC2 KeyPair to enable SSH access to the instances (optional). Leave empty to not use a key pair.
@@ -153,7 +157,7 @@ Resources:
         AutoScalingGroupArn: !Ref AutoScalingGroup
         ManagedScaling:
           Status: ENABLED
-          TargetCapacity: 80  # target of 80% of CPU usage
+          TargetCapacity: !Ref TargetCapacity
           InstanceWarmupPeriod: !Ref InstanceScalingCooldown
         ManagedTerminationProtection: DISABLED
   ECSCluster:

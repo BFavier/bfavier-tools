@@ -22,15 +22,15 @@ Parameters:
   CpuUnits:
     Type: Number
     Description: CPU resources allocated to the task (1024 CPU units = 1 cpu core).
-    Default: '256'
+    Default: 256
   MemoryMiB:
     Type: Number
     Description: Memory resources allocated in total to the task (in MiB)
-    Default: '512'
+    Default: 512
   FargateDiskSpaceGiB:
     Type: Number
     Description: Disk space in GiB. No effect for EC2 clustertypes. Must be between 20 and 200.
-    Default: '20'
+    Default: 20
   SidecarDockerImage:
     Type: String
     Description: The image for the optional sidecar container, or empty to disable.
@@ -88,7 +88,6 @@ Resources:
   DefaultRunnerPolicy:
     Type: AWS::IAM::ManagedPolicy
     Properties:
-      ManagedPolicyName: !Sub ${AWS::StackName}-DefaultRunnerPolicy
       PolicyDocument:
         Version: "2012-10-17"
         Statement:
@@ -199,40 +198,17 @@ Resources:
   ECSLogGroup:
     Type: AWS::Logs::LogGroup
     Properties:
-      LogGroupName: !Sub /ecs/${AWS::StackName}
+      LogGroupName: !Sub /ecs/${TaskFamily}
       RetentionInDays: 30
-  EventbridgeStartTaskRole:  # This is a role that can be used to initiate the task by eventbridge event, in a scheduled fashion
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: scheduler.amazonaws.com
-            Action: sts:AssumeRole
-      Policies:
-        - PolicyName: RunTask
-          PolicyDocument:
-            Statement:
-              - Effect: Allow
-                Action:
-                  - ecs:RunTask
-                Resource: !Ref TaskDefinition
-              - Effect: Allow
-                Action:
-                  - iam:PassRole
-                Resource:
-                  - !GetAtt RunnerRole.Arn
-                  - !GetAtt ExecutionRole.Arn
 
 Outputs:
   TaskDefinitionArn:
     Value: !Ref TaskDefinition
   TaskFamily:
     Value: !Ref TaskFamily
+  ExecutionRoleArn:
+    Value: !GetAtt ExecutionRole.Arn
   RunnerRoleArn:
     Value: !GetAtt RunnerRole.Arn
   RunnerRoleName:
     Value: !Ref RunnerRole
-  EventbridgeStartTaskRoleArn:
-    Value: !GetAtt EventbridgeStartTaskRole.Arn

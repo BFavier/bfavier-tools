@@ -54,9 +54,9 @@ Resources:
       DefaultActions:
         - Type: fixed-response
           FixedResponseConfig:
-            StatusCode: 404
+            StatusCode: 502
             ContentType: text/plain
-            MessageBody: "Not Found"
+            MessageBody: "Bad gateway"
       LoadBalancerArn: !Ref LoadBalancer
       Port: 443
       Protocol: HTTPS
