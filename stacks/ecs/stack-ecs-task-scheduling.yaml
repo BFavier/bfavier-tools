@@ -89,4 +89,4 @@ Resources:
 
 Outputs:
   ScheduleName:
-    Value: !Ref Name
+    Value: !Ref ScheduleName
