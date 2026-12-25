@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Defines a service that runs on an ECS cluster, with a load balancer in front
+Description: Defines an ECS service that runs on an ECS cluster
 
 Parameters:
   TaskDefinitionArn:
@@ -11,9 +11,6 @@ Parameters:
   ClusterName:
     Type: String
     Description: Name of the ECS cluster to deploy the service on
-  LoadBalancerArn:
-    Type: String
-    Description: Arn of the load balancer to attach the service to
   ListenerArn:
     Type: String
     Description: Arn of the load balancer's Listener to attach the service to

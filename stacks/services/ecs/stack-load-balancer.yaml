@@ -2,6 +2,9 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: Defines a load balancer
 
 Parameters:
+  Name:
+    Type: String
+    Description: Name of the load balancer
   VpcId:
     Type: String
     Description: ID of the VPC to start the instances in
@@ -39,7 +42,7 @@ Resources:
   LoadBalancer:
     Type: AWS::ElasticLoadBalancingV2::LoadBalancer
     Properties:
-      Name: !Sub ${AWS::StackName}-LoadBalancer
+      Name: !Ref Name
       Subnets: !Ref SubnetIds
       SecurityGroups:
         - !Ref LoadBalancerSecurityGroup
@@ -65,7 +68,9 @@ Resources:
         - CertificateArn: !Ref CertificateArn
 
 Outputs:
-  LoadBalancer:
+  LoadBalancerName:
+    Value: !Ref Name
+  LoadBalancerArn:
     Value: !Ref LoadBalancer
-  Listener:
+  ListenerArn:
     Value: !Ref Listener

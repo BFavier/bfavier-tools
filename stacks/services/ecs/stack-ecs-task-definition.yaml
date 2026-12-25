@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Defines a service that runs on an ECS cluster, with a load balancer in front
+Description: Defines an ECS task definition
 
 Parameters:
   ClusterType:

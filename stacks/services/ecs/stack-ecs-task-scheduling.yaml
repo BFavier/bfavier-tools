@@ -1,7 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Defines an eventbridge rule that will start the given ecs task at the given frequency
+Description: Defines a scheduled run for a task definition
 
 Parameters:
+  ScheduleName:
+    Type: String
+    Description: Name of the schedule resource
   ScheduleExpression:
     Type: String
     Description: "Schedule at which the task should run. Example: 'cron(0 20 * * ? *)'', 'rate(5 minutes)'. See https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-create-rule-schedule.html"
@@ -25,10 +28,10 @@ Parameters:
       - 'FARGATE'
   SubnetIds:
     Type: CommaDelimitedList
-    Description: IDs of the subnets (in different availability zones of the same VPC) to start the task in
+    Description: IDs of the subnets (in different availability zones of the same VPC) to start the ECS task in
   SecurityGroupIds:
     Type: CommaDelimitedList
-    Description: IDs of the security groups
+    Description: IDs of the security groups to run the ECS task with
 
   AssignPublicIp:
     Type: String
@@ -36,7 +39,7 @@ Parameters:
       - ENABLED
       - DISABLED
     Default: DISABLED
-    Description: Whether a public IP should be created
+    Description: Whether a public IP should be created for the task started by the schedule
 
 Resources:
 
@@ -64,10 +67,10 @@ Resources:
                   - !Ref RunnerRoleArn
                   - !Ref ExecutionRoleArn
 
-  MonthlyBillingSchedule:
+  Schedule:
     Type: AWS::Scheduler::Schedule
     Properties:
-      Name: !Sub "${AWS::StackName}"
+      Name: !Ref ScheduleName
       FlexibleTimeWindow:
         Mode: "OFF"
       ScheduleExpression: !Ref ScheduleExpression
@@ -82,3 +85,8 @@ Resources:
               Subnets: !Ref SubnetIds
               SecurityGroups: !Ref SecurityGroupIds
               AssignPublicIp: !Ref AssignPublicIp
+
+
+Outputs:
+  ScheduleName:
+    Value: !Ref Name
