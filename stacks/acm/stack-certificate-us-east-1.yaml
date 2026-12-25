@@ -1,5 +1,5 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Description: Defines an ACM certificate in the us-east-1 region specifically
+Description: Defines an ACM certificate in the us-east-1 region specifically, while the stack is still located in whichever region it's deployed in (and so stack outputs as well)
 
 Parameters:
   DomainName:
