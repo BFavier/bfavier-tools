@@ -113,7 +113,7 @@ Resources:
     Condition: IsEc2Cluster
     DependsOn: ECSCluster
     Properties:
-      ImageId: '{{resolve:ssm:/aws/service/ecs/optimized-ami/amazon-linux-2/recommended/image_id}}'
+      ImageId: '{{resolve:ssm:/aws/service/ecs/optimized-ami/amazon-linux-2023/recommended/image_id}}'
       InstanceType: !Ref InstanceType
       KeyName: !If
         - HasSSHKeyName
