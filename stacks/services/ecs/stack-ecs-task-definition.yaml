@@ -192,7 +192,7 @@ Resources:
         - !Ref ClusterType
       Volumes:
         - Name: shared-data
-      NetworkMode: !If [ FargateClusterType, awsvpc, host ]
+      NetworkMode: !If [ FargateClusterType, awsvpc, bridge ]
       TaskRoleArn: !Ref RunnerRole
       ExecutionRoleArn: !Ref ExecutionRole
   ECSLogGroup:
