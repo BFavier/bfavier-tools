@@ -7,7 +7,7 @@ This repository contains some examples of AWS cloudformation stacks that can be 
 You will first want to create an s3 bucket to store these stacks.
 
 ```bash
-export MY_STACK_BUCKET=my-stack-bucket
+export MY_STACK_BUCKET="my-stack-bucket"
 aws s3api create-bucket --bucket ${MY_STACK_BUCKET}
 ```
 
@@ -28,7 +28,7 @@ aws s3 sync ./bfavier-tools/stacks/ s3://${MY_STACK_BUCKET} --delete --dryrun
 You can then deploy them directly
 
 ```bash
-aws cloudformation create-stack --capabilities CAPABILITY_NAMED_IAM --template-url s3://my-stack-bucket/network/stack-vpc.yaml --stack-name private-network --parameters ParameterKey=VpcName,ParameterValue=PrivateNetwork ParameterKey=PublicVpc,ParameterValue=false
+aws cloudformation deploy --region "$region" --capabilities CAPABILITY_NAMED_IAM --template-file "$template_path" --stack-name "$stack_name" --parameters ParameterKey=VpcName,ParameterValue=PrivateNetwork ParameterKey=PublicVpc,ParameterValue=false
 ```
 
 Or you can then reference them in your local stacks
@@ -80,7 +80,7 @@ Outputs:
 Which you can deploy with
 
 ```bash
-aws cloudformation create-stack --capabilities CAPABILITY_NAMED_IAM --template-body file://./local-stack.yaml --parameters ParameterKey=StacksBucketName,ParameterValue=${MY_STACK_BUCKET} --parameters ParameterKey=DomainName,ParameterValue=${MY_DOMAIN_NAME} --stack-name test-stack --on-failure DO_NOTHING
+aws cloudformation deploy --capabilities CAPABILITY_NAMED_IAM --template-file "$template_path" --stack-name "$stack_name"
 ```
 
 ## 3) Identify resources that are not created by a cloudformation stack
