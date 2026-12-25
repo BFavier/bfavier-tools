@@ -1,3 +1,6 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Defines a lifecycle rule on an s3 bucket (for a given prefix). This is hacky and uses a lambda custom resources. If several life cycle rules resources are on the same bucket have each one depend on the previous one. Otherwise concurent changes might create issues.
+
 Parameters:
   BucketName:
     Type: String
@@ -6,10 +9,10 @@ Parameters:
   Prefix:
     Type: String
     Default: ""
-    Description: Prefix for the S3 bucket where the files will expire after the fixed duration
+    Description: "Prefix for the S3 bucket where the files will expire after the fixed duration (ex: '', 'folder/', 'folder/subfolder/')"
   ExpirationDays:
     Type: Number
-    Default: '31'
+    Default: 31
     Description: Number of days after which any file created in the bucket starting with the prefix will be deleted automatically.
 
 
